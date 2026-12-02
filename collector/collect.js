@@ -18,7 +18,9 @@ const DQ_CARD = /(?=<div[^>]*class="qz-dq-card[\s"])/;
 const SITES = [
   { name: "택배의여왕", base: "https://tqueens.net", card: DQ_CARD },
   { name: "뷰티의여왕", base: "https://bqueens.net", card: /(?=<div[^>]*class="item[\s"])/, extraBreaks: true, visitDefault: "뷰티" },
-  { name: "디너의여왕", base: "https://dinnerqueen.net", card: DQ_CARD, maxPages: 400 }
+  { name: "디너의여왕", base: "https://dinnerqueen.net", card: DQ_CARD, maxPages: 400 },
+  // 리뷰노트: 페이지에 담긴 공고 데이터(JSON)를 읽는다. robots.txt가 /campaigns/(상세)는 막아서 첫 화면과 /campaigns 목록만 읽음.
+  { name: "리뷰노트", base: "https://www.reviewnote.co.kr", collect: collectReviewnote }
 ];
 // 블로그가 아닌 채널(릴스, 인스타 등) 공고는 뺀다
 const NON_BLOG = /릴스|인스타|유튜브|쇼츠|틱톡|숏폼|클립/;
@@ -51,7 +53,7 @@ const DELIVERY_RULES = [
   ["육아용품", /아기|유아|베이비|기저귀|이유식|키즈|아동|신생아|젖병|물티슈/],
   ["반려동물", /강아지|고양이|반려|펫|애견|애묘/],
   ["뷰티", /크림|세럼|앰플|토너|화장|샴푸|트리트먼트|마스크팩|선크림|립밤|립스틱|립글로스|립틴트|쿠션|클렌징|뷰티|향수|바디로션/],
-  ["디지털", /충전|이어폰|블루투스|스마트|케이블|무선|USB|마우스|키보드|가습기|청소기|전자/],
+  ["디지털", /머신|충전|이어폰|블루투스|스마트|케이블|무선|USB|마우스|키보드|가습기|청소기|전자/],
   ["패션", /셔츠|티셔츠|바지|양말|신발|가방|모자|의류|원피스|니트|잠옷|속옷/],
   ["생활용품", /세제|청소|주방|욕실|수건|칫솔|치약|휴지|밀폐|용기|생활|방향제|섬유/],
   ["식품", /커피|드립|차|식품|간식|과일|고기|한우|밀키트|건강|스틱|즙|쌀|김치|소스|음료|떡|빵|젤리|견과|영양|비타민|단백질|약과|국|탕|면/]
@@ -132,7 +134,59 @@ async function fetchText(url) {
   return res.text();
 }
 
+// ---------- 리뷰노트 ----------
+const RN_KIND = { DELIVERY: "배송", VISIT: "방문", TAKEOUT: "방문" }; // 구매 후 환급(PAYBACK), 기자단(REPORTER) 등은 제외
+const RN_BLOG = { BLOG: true, BLOG_CLIP: true };
+function kstDate(iso) {
+  if (!iso) return null;
+  const d = new Date(new Date(iso).getTime() + 9 * 3600 * 1000);
+  return d.toISOString().slice(0, 10);
+}
+function nextData(html) {
+  const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+  return m ? JSON.parse(m[1]).props.pageProps : null;
+}
+function rnItem(site, o) {
+  const kind = RN_KIND[o.sort];
+  if (!kind || !RN_BLOG[o.channel]) return null;
+  const sidoName = o.sido && o.sido.name;
+  const district = kind === "방문" && o.city && o.city !== "재택" ? normDistrict(o.city, sidoName) : "";
+  const siteCat = o.category && o.category.title;
+  const text = (o.title || "") + " " + (o.offer || "");
+  const cat = kind === "배송" ? classify(DELIVERY_RULES, text, "기타") : (["맛집", "카페", "뷰티", "숙박"].indexOf(siteCat) >= 0 ? siteCat : classify(VISIT_RULES, text, siteCat || "맛집"));
+  const point = +o.infPoint || 0;
+  return {
+    id: site.name + "-" + o.id, site: site.name, kind, district, cat,
+    title: (district ? "[" + o.city + " " + (sidoName || "") + "] " : "") + o.title,
+    offer: (o.offer || "") + (point ? " · 포인트 " + point.toLocaleString("ko-KR") + "P" : ""),
+    value: parseValue(o.offer || ""),
+    recruit: o.infNum != null ? +o.infNum : null,
+    applicants: o.applicantCount != null ? +o.applicantCount : null,
+    deadline: kstDate(o.applyEndAt),
+    url: site.base + "/campaigns/" + o.id,
+    badges: o.sort + " " + o.channel
+  };
+}
+async function collectReviewnote(site) {
+  const items = new Map();
+  let raw = 0;
+  for (const path of ["/campaigns", "/"]) {
+    const pp = nextData(await fetchText(site.base + path));
+    if (!pp) continue;
+    const lists = pp.data && pp.data.objects ? [pp.data.objects] : [pp.premiums, pp.populars, pp.nearEnds, pp.recents];
+    for (const list of lists) for (const o of list || []) {
+      raw++;
+      const it = rnItem(site, o);
+      if (it && !items.has(it.id)) items.set(it.id, it);
+    }
+    await sleep(DELAY_MS);
+  }
+  console.log("  " + site.name + ": 카드 " + raw + "개 중 블로그 공고 " + items.size + "건");
+  return [...items.values()];
+}
+
 async function collectSite(site, runDate) {
+  if (site.collect) return site.collect(site, runDate);
   const items = new Map();
   const seenRaw = new Set();
   let pagesRead = 0, rawCount = 0;
@@ -196,4 +250,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });
-module.exports = { parseCard, paragraphs, normDistrict };
+module.exports = { parseCard, paragraphs, normDistrict, rnItem };
