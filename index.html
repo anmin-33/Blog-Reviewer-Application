@@ -1,0 +1,547 @@
+<title>체험단 모아보기</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* Layout: PC 기준 목록형. 맨 위 배송/방문 큰 탭, 그 아래 필터와 보기 탭, 설정은 접히는 패널. */
+:root {
+  --bg: #f6f7f5;
+  --surface: #ffffff;
+  --fg: #1d2420;
+  --muted: #646e68;
+  --line: #e1e5e1;
+  --accent: #1f6f5c;
+  --accent-soft: #e3f0eb;
+  --pick: #fff4c2;
+  --pick-line: #e3c446;
+  --warn: #b4441f;
+  --font-head: "IBM Plex Sans KR", "Noto Sans KR", system-ui, sans-serif;
+  --font-body: "Noto Sans KR", system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141816; --surface: #1c211e; --fg: #e6ebe7; --muted: #98a39c; --line: #2c332f;
+    --accent: #5fc3a6; --accent-soft: #1f3530; --pick: #37321a; --pick-line: #a8902c; --warn: #f08a63;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141816; --surface: #1c211e; --fg: #e6ebe7; --muted: #98a39c; --line: #2c332f;
+  --accent: #5fc3a6; --accent-soft: #1f3530; --pick: #37321a; --pick-line: #a8902c; --warn: #f08a63;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 48px;
+}
+.wrap { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+h1, h2 { font-family: var(--font-head); margin: 0; text-wrap: balance; }
+h1 { font-size: 1.6rem; }
+h2 { font-size: 1rem; }
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+header { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+header p { margin: 4px 0 0; color: var(--muted); font-size: .875rem; }
+.sample { display: inline-block; font-family: var(--font-body); font-size: .75rem; font-weight: 500; padding: 2px 8px; border-radius: 4px; background: var(--pick); border: 1px solid var(--pick-line); margin-left: 6px; vertical-align: middle; }
+
+.btn { border: 1px solid var(--line); background: var(--surface); padding: 6px 12px; border-radius: 8px; font-size: .875rem; white-space: nowrap; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+
+.brief { background: var(--accent-soft); border-radius: 10px; padding: 14px 18px; display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.brief strong { font-family: var(--font-head); }
+.brief .sub { color: var(--muted); font-size: .8125rem; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px 28px; }
+.panel h2, .panel .full { grid-column: 1 / -1; }
+.panel .row { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.label { font-size: .75rem; color: var(--muted); letter-spacing: .04em; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line); background: transparent; padding: 4px 11px; border-radius: 999px; font-size: .8125rem; }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.note { font-size: .8125rem; color: var(--muted); margin: 0; }
+select, input[type="search"], input[type="time"] { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 6px 10px; font-size: .875rem; min-width: 0; }
+
+.kind { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.kind button { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 12px 16px; text-align: left; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.kind button strong { font-family: var(--font-head); font-size: 1.15rem; }
+.kind button span { color: var(--muted); font-size: .8125rem; }
+.kind button[aria-selected="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.kind button[aria-selected="true"] strong { color: var(--accent); }
+
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.filters input[type="search"] { flex: 1 1 180px; }
+.toggle { display: inline-flex; align-items: center; gap: 6px; font-size: .875rem; }
+
+.views { display: flex; gap: 4px; border-bottom: 1px solid var(--line); justify-content: space-between; align-items: flex-end; flex-wrap: wrap; }
+.views .tabs { display: flex; gap: 4px; }
+.tab { border: 0; background: none; padding: 8px 12px; font-size: .9rem; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tab[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); font-weight: 700; }
+.tab .n { font-variant-numeric: tabular-nums; font-size: .8rem; margin-left: 4px; }
+.views .btn { margin-bottom: 6px; }
+
+.list { display: flex; flex-direction: column; gap: 8px; }
+.item { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; display: grid; grid-template-columns: 1fr auto; gap: 4px 20px; align-items: center; }
+.item.pick { background: var(--pick); border-color: var(--pick-line); }
+.item .body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.item .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: .75rem; color: var(--muted); }
+.tag { padding: 1px 7px; border-radius: 4px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.tag.value { font-variant-numeric: tabular-nums; font-weight: 700; }
+.tag.star { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.tag.new { border-color: var(--warn); color: var(--warn); background: transparent; }
+.item h3 { margin: 0; font-size: 1rem; font-weight: 700; }
+.item .offer { margin: 0; font-size: .875rem; }
+.item .stats { font-size: .8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.item .stats .soon { color: var(--warn); font-weight: 700; }
+.item .actions { display: flex; gap: 6px; align-items: center; }
+.item .actions a { font-size: .8125rem; color: var(--accent); margin-left: 4px; white-space: nowrap; }
+@media (max-width: 640px) {
+  .item { grid-template-columns: 1fr; }
+  .item .actions { flex-wrap: wrap; }
+}
+.empty { text-align: center; color: var(--muted); padding: 36px 0; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--fg); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: .875rem; display: flex; gap: 12px; align-items: center; max-width: calc(100% - 32px); }
+.toast button { background: none; border: 0; color: inherit; text-decoration: underline; padding: 0; }
+.sites { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 18px; }
+.sites summary { cursor: pointer; font-family: var(--font-head); font-weight: 600; }
+.sites summary span { color: var(--muted); font-weight: 400; font-size: .8125rem; margin-left: 4px; }
+.sitegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 16px; margin-top: 12px; }
+.sitegrid a { color: var(--accent); font-size: .875rem; text-decoration: none; }
+.sitegrid a:hover { text-decoration: underline; }
+footer { font-size: .8125rem; color: var(--muted); }
+footer ul { margin: 6px 0 0; padding-left: 18px; }
+@media (prefers-reduced-motion: no-preference) { .item { transition: background-color .2s; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>체험단 모아보기 <span class="sample">샘플 데이터</span></h1>
+      <p>블로그 체험단 사이트 30곳의 공고를 한곳에서 보고, 본 것은 확인해서 치워두세요.</p>
+    </div>
+    <button class="btn" id="settingsBtn" aria-expanded="false" aria-controls="settings">내 조건 설정</button>
+  </header>
+
+  <section class="brief" id="brief" aria-live="polite"></section>
+
+  <section class="panel" id="settings" hidden>
+    <h2>내 조건</h2>
+    <div class="row">
+      <label class="label" for="districtSel">사는 구 (방문 공고는 이 구만 보여요)</label>
+      <select id="districtSel"></select>
+    </div>
+    <div class="row">
+      <span class="label">배송 선호 카테고리 (하이라이트)</span>
+      <div class="chips" id="catChips"></div>
+    </div>
+    <div class="row full">
+      <span class="label">아침 알림</span>
+      <div class="filters">
+        <label class="toggle" for="notifyTime">알림 시각 <input type="time" id="notifyTime" value="08:00"></label>
+        <button class="btn" id="notifyBtn">브라우저 알림 켜기</button>
+        <button class="btn" id="testNotifyBtn">테스트 알림</button>
+      </div>
+      <p class="note" id="notifyStatus"></p>
+    </div>
+    <p class="note full">설정과 확인 기록은 이 브라우저에만 저장됩니다.</p>
+  </section>
+
+  <div class="kind" role="tablist" aria-label="배송 또는 방문">
+    <button role="tab" id="kind-배송" data-kind="배송" aria-selected="true"><strong>배송</strong><span id="kindN-배송"></span></button>
+    <button role="tab" id="kind-방문" data-kind="방문" aria-selected="false"><strong>방문</strong><span id="kindN-방문"></span></button>
+  </div>
+
+  <div class="filters" role="group" aria-label="필터">
+    <select id="catSel" aria-label="카테고리"></select>
+    <select id="siteSel" aria-label="사이트"></select>
+    <select id="valueSel" aria-label="제공 금액">
+      <option value="0">금액 전체</option>
+      <option value="10000">1만원 이상</option>
+      <option value="30000">3만원 이상</option>
+      <option value="50000">5만원 이상</option>
+      <option value="100000">10만원 이상</option>
+    </select>
+    <select id="sortSel" aria-label="정렬">
+      <option value="pick">추천순</option>
+      <option value="new">최신 등록순</option>
+      <option value="deadline">마감 임박순</option>
+      <option value="ratio">경쟁률 낮은순</option>
+      <option value="value">제공 금액 높은순</option>
+    </select>
+    <input type="search" id="q" placeholder="제목·제공 내역 검색">
+    <label class="toggle" for="pickOnly" id="pickOnlyWrap"><input type="checkbox" id="pickOnly"> 선호 카테고리만</label>
+  </div>
+
+  <div class="views">
+    <div class="tabs" role="tablist" aria-label="보기">
+      <button class="tab" role="tab" data-tab="new" aria-selected="true">새 공고<span class="n" id="nNew"></span></button>
+      <button class="tab" role="tab" data-tab="applied" aria-selected="false">신청함<span class="n" id="nApplied"></span></button>
+      <button class="tab" role="tab" data-tab="seen" aria-selected="false">확인함<span class="n" id="nSeen"></span></button>
+    </div>
+    <button class="btn" id="seenAllBtn">보이는 공고 모두 확인</button>
+  </div>
+
+  <section class="list" id="list"></section>
+
+  <details class="sites" id="sitesBox">
+    <summary>사이트 바로가기 <span id="siteCount"></span></summary>
+    <div class="sitegrid" id="siteGrid"></div>
+  </details>
+
+  <footer>
+    <strong>이 버전에 대해</strong>
+    <ul>
+      <li>공고는 모두 예시입니다. 사이트 이름과 첫 화면 링크는 실제지만, 어느 사이트에 어떤 공고가 있는지와 제목·제공 내역·인원은 지어낸 것입니다. 실제 공고를 보려면 아래 ‘사이트 바로가기’를 이용하세요.</li>
+      <li>벤치마킹 사이트인 인플렉서와 모아뷰는 목록에 넣지 않았어요.</li>
+      <li>등록일은 오늘 기준으로 계산하므로 ‘어제 새로 올라온 공고’ 안내를 바로 확인할 수 있어요.</li>
+      <li>제공 금액은 제공 내역 글에 적힌 금액(예: 30,000원 상당, 3만원)을 읽은 것입니다. 금액이 안 적힌 공고는 ‘금액 미표시’로 보이고, 금액 필터를 쓰면 빠집니다.</li>
+      <li>기자단(원고형) 공고는 다루지 않습니다.</li>
+      <li>아침 알림은 이 페이지가 브라우저에 열려 있을 때만 울립니다.</li>
+    </ul>
+  </footer>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function () {
+  // ---------- 사이트와 지역 ----------
+  var SITES = {
+    "레뷰": "https://www.revu.net/",
+    "서울오빠": "https://www.seoulouba.co.kr/",
+    "구구다스": "https://99das.com/amz/main/index.do",
+    "링블": "https://ringble.co.kr/",
+    "티블": "https://tble.kr/",
+    "데일리뷰": "https://www.dailyview.kr/",
+    "스토리앤": "https://www.storyn.kr/",
+    "클라우드리뷰": "https://www.cloudreview.co.kr/",
+    "리뷰플레이스": "https://www.reviewplace.co.kr/",
+    "놀러와체험단": "https://www.cometoplay.kr/",
+    "강남맛집": "https://강남맛집.net/",
+    "디너의여왕": "https://dinnerqueen.net/",
+    "택배의여왕": "https://tqueens.net/",
+    "체험뷰": "https://chvu.co.kr/",
+    "뷰티의여왕": "https://bqueens.net/",
+    "미블": "http://mrblog.net/",
+    "시원뷰": "https://www.sioneview.com/",
+    "포블로그": "http://www.4blog.net/",
+    "리뷰통": "http://reviewtong.co.kr/main.php",
+    "블로그주민센터": "http://www.from-blog.com/",
+    "리뷰의민족": "https://remin.co.kr/",
+    "모두의블로그": "http://modublog.co.kr/",
+    "체허미": "https://chehumy.io/index.php",
+    "포포몬": "https://popomon.com/",
+    "아싸뷰": "https://assaview.co.kr/",
+    "모두의체험단": "https://modan.kr/",
+    "후기업": "https://www.whogiup.com/",
+    "파블로": "https://pavlovu.com/index.php",
+    "가보자체험단": "https://www.가보자체험단.com/",
+    "리뷰나비": "https://reviewnavi.co.kr/index.php"
+  };
+  var DELIVERY_CATS = ["육아용품", "식품", "생활용품", "뷰티", "패션", "반려동물", "디지털"];
+  var DISTRICTS = {
+    "서울": ["강남구","강동구","강북구","강서구","관악구","광진구","구로구","금천구","노원구","도봉구","동대문구","동작구","마포구","서대문구","서초구","성동구","성북구","송파구","양천구","영등포구","용산구","은평구","종로구","중구","중랑구"],
+    "경기": ["고양시","광명시","남양주시","부천시","성남시","수원시","안양시","용인시","의정부시","하남시","화성시"],
+    "인천": ["남동구","부평구","서구","연수구"],
+    "부산": ["부산진구","수영구","해운대구"],
+    "대구": ["수성구","중구"],
+    "대전": ["서구","유성구"],
+    "광주": ["서구","북구"]
+  };
+
+  // ---------- 샘플 공고 (등록일·마감일은 오늘 기준 상대값) ----------
+  // [사이트, 유형, 구, 카테고리, 제목, 제공내역, 모집, 신청, 등록(며칠 전), 마감(며칠 후)]
+  var RAW = [
+    ["모두의블로그","방문","서울 마포구","맛집","상수 수제버거 펍","2인 버거 세트+음료 (4만원 상당)",6,44,1,7],
+    ["가보자체험단","방문","서울 마포구","뷰티","홍대 젤네일 1회","젤네일 1회 (5.5만원)",4,29,2,6],
+    ["택배의여왕","배송","","식품","유기농 이유식 7팩","7팩 (2.8만원 상당)",20,167,1,5],
+    ["뷰티의여왕","배송","","뷰티","탄력 앰플 30ml","정품 1개 (4.8만원)",15,233,1,7],
+    ["택배의여왕","배송","","육아용품","신생아 대나무 손수건 10매","정품 1세트 (2.8만원 상당)",20,214,1,6],
+    ["레뷰","배송","","식품","무농약 제주 감귤 5kg","1박스 (3.5만원 상당)",30,388,1,4],
+    ["리뷰플레이스","배송","","생활용품","주방 실리콘 밀폐용기 6종","세트 1개 (25,000원 상당)",20,133,1,9],
+    ["서울오빠","배송","","뷰티","저자극 시카 수분크림 50ml","정품 1개 (3.2만원)",30,412,1,7],
+    ["링블","배송","","디지털","무선 미니 가습기","제품 1대 (39,000원 상당)",15,96,1,8],
+    ["뷰티의여왕","배송","","식품","저당 그래놀라 3봉 세트","3봉 (2.4만원)",40,288,1,6],
+    ["강남맛집","방문","서울 마포구","맛집","연남동 수제 파스타 비스트로","2인 파스타+와인 1병 (8만원 상당)",8,96,1,5],
+    ["디너의여왕","방문","서울 강남구","맛집","역삼 숙성 한우 오마카세","2인 디너 코스 (12만원 상당)",5,182,1,6],
+    ["구구다스","배송","","육아용품","유아 원목 블록 교구","1세트 (4.5만원 상당)",10,121,2,5],
+    ["티블","배송","","반려동물","강아지 동결건조 간식 4종","4종 세트",25,151,2,5],
+    ["데일리뷰","배송","","생활용품","대용량 섬유유연제 리필","2.1L 3개 (2만원 상당)",30,96,2,3],
+    ["체험뷰","배송","","패션","리넨 셔츠 신상","셔츠 1벌 (6.9만원)",12,174,2,8],
+    ["클라우드리뷰","방문","서울 마포구","카페","망원 베이커리 카페 신메뉴","30,000원 상당 음료+디저트",10,41,2,4],
+    ["스토리앤","방문","서울 성동구","카페","성수 스페셜티 로스터리","원두 200g+음료 2잔",8,63,2,5],
+    ["리뷰통","배송","","식품","수제 그릭요거트 정기 2주","2주 분량 (4.2만원 상당)",15,203,3,4],
+    ["포블로그","배송","","육아용품","아기 물티슈 대용량 10팩","10팩",50,231,3,3],
+    ["아싸뷰","배송","","뷰티","비건 립밤 3종","3종 세트",30,96,3,4],
+    ["모두의체험단","배송","","생활용품","무선 핸디 청소기","제품 1대 (9.9만원)",5,356,0,9],
+    ["놀러와체험단","방문","서울 마포구","생활","합정 셀프 사진관","2인 촬영권 (5만원)",6,39,3,2],
+    ["시원뷰","방문","경기 성남시","맛집","판교 이자카야 사시미 모둠","2인 식사권 8만원",6,58,3,6],
+    ["후기업","배송","","디지털","노트북 거치대 알루미늄","제품 1개 (5.9만원 상당)",20,142,4,6],
+    ["리뷰나비","배송","","식품","한우 사골곰탕 10팩","10팩 (3.5만원)",25,301,4,2],
+    ["체허미","배송","","육아용품","유아 식판 실리콘 세트","1세트 (1.8만원 상당)",20,77,5,5],
+    ["파블로","배송","","반려동물","고양이 두부 모래 3봉","3봉",25,64,5,3],
+    ["블로그주민센터","방문","서울 마포구","맛집","공덕 평양냉면","2인 냉면+수육 (6만원 상당)",6,88,5,1],
+    ["미블","배송","","생활용품","천연 주방세제 리필 세트","3개 (15,000원 상당)",30,58,6,4],
+    ["모두의블로그","방문","부산 해운대구","숙박","해운대 오션뷰 호텔 1박","디럭스 오션뷰 1박 (25만원 상당)",3,220,6,10],
+    ["리뷰의민족","배송","","식품","저염 명란젓 500g","1통 (2.9만원 상당)",20,190,0,8]
+  ];
+  // 제공 내역 글에서 금액(원)을 읽는다. "30,000원", "3만원", "3.2만원", "12만원 상당" 등. 없으면 null.
+  function parseValue(text) {
+    var m = String(text).match(/(\d+(?:\.\d+)?)\s*만\s*원?/);
+    if (m) return Math.round(parseFloat(m[1]) * 10000);
+    m = String(text).match(/(\d{1,3}(?:,\d{3})+|\d{4,})\s*원/);
+    if (m) return parseInt(m[1].replace(/,/g, ""), 10);
+    return null;
+  }
+  function fmtWon(v) { return v >= 10000 ? (v / 10000).toFixed(v % 10000 ? 1 : 0).replace(/\.0$/, "") + "만원" : v.toLocaleString("ko-KR") + "원"; }
+  var DAY = 86400000;
+  function startOfDay(d) { var x = new Date(d); x.setHours(0,0,0,0); return x; }
+  var today = startOfDay(new Date());
+  var ITEMS = RAW.map(function (r, i) {
+    return {
+      id: "s" + i, site: r[0], kind: r[1], district: r[2], cat: r[3],
+      title: r[4], offer: r[5], recruit: r[6], applicants: r[7],
+      created: new Date(today.getTime() - r[8] * DAY), deadline: new Date(today.getTime() + r[9] * DAY),
+      url: SITES[r[0]], value: parseValue(r[5])
+    };
+  });
+
+  // ---------- 저장 (이 브라우저에만) ----------
+  function load(key, fallback) { try { var v = localStorage.getItem("cxp2:" + key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; } }
+  function save(key, val) { try { localStorage.setItem("cxp2:" + key, JSON.stringify(val)); } catch (e) {} }
+  var prefs = load("prefs", { district: "서울 마포구", cats: ["육아용품", "식품", "생활용품"], notifyTime: "08:00" });
+  var seen = load("seen", {});
+  var applied = load("applied", {});
+  var state = { kind: "배송", tab: "new", cat: "", site: "", sort: "pick", q: "", pickOnly: false, minValue: 0 };
+
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]; }); }
+  function uniq(arr) { return arr.filter(function (v, i) { return arr.indexOf(v) === i; }); }
+
+  // ---------- 판단 ----------
+  function inMyArea(it) { return it.kind === "방문" && !!prefs.district && it.district === prefs.district; }
+  function isPick(it) { return it.kind === "배송" ? prefs.cats.indexOf(it.cat) >= 0 : inMyArea(it); }
+  function isYesterday(it) { return it.created.getTime() === today.getTime() - DAY; }
+  function dday(it) { return Math.round((it.deadline - today) / DAY); }
+  function ratio(it) { return it.applicants / it.recruit; }
+  // 방문은 사는 구의 공고만 대상으로 삼는다.
+  function relevant(it) { return it.kind === "배송" || inMyArea(it); }
+  function inTab(it, tab) {
+    if (!relevant(it)) return false;
+    if (tab === "applied") return !!applied[it.id];
+    if (tab === "seen") return !!seen[it.id] && !applied[it.id];
+    return !seen[it.id] && !applied[it.id] && dday(it) >= 0;
+  }
+
+  // ---------- 설정 ----------
+  function renderDistricts() {
+    var sel = $("districtSel"), html = "<option value=\"\">선택 안 함</option>";
+    Object.keys(DISTRICTS).forEach(function (sido) {
+      html += "<optgroup label=\"" + sido + "\">" + DISTRICTS[sido].map(function (g) {
+        var v = sido + " " + g; return "<option value=\"" + v + "\">" + v + "</option>";
+      }).join("") + "</optgroup>";
+    });
+    sel.innerHTML = html; sel.value = prefs.district || "";
+  }
+  $("districtSel").onchange = function () { prefs.district = this.value; save("prefs", prefs); refresh(); };
+  function renderCatChips() {
+    var el = $("catChips"); el.innerHTML = "";
+    DELIVERY_CATS.forEach(function (c) {
+      var b = document.createElement("button");
+      b.className = "chip"; b.type = "button"; b.textContent = c;
+      b.setAttribute("aria-pressed", prefs.cats.indexOf(c) >= 0 ? "true" : "false");
+      b.onclick = function () {
+        var i = prefs.cats.indexOf(c); if (i >= 0) prefs.cats.splice(i, 1); else prefs.cats.push(c);
+        save("prefs", prefs); renderCatChips(); refresh();
+      };
+      el.appendChild(b);
+    });
+  }
+  function openSettings() { $("settings").hidden = false; $("settingsBtn").setAttribute("aria-expanded", "true"); }
+  $("settingsBtn").onclick = function () {
+    var p = $("settings"); p.hidden = !p.hidden; this.setAttribute("aria-expanded", String(!p.hidden));
+  };
+
+  // ---------- 필터 ----------
+  function renderCatSelect() {
+    var cats = state.kind === "배송" ? DELIVERY_CATS : uniq(ITEMS.filter(function (i) { return i.kind === "방문"; }).map(function (i) { return i.cat; }));
+    $("catSel").innerHTML = "<option value=\"\">카테고리 전체</option>" + cats.map(function (c) { return "<option>" + c + "</option>"; }).join("");
+    $("catSel").value = state.cat;
+    $("pickOnlyWrap").hidden = state.kind !== "배송";
+  }
+  $("siteSel").innerHTML = "<option value=\"\">사이트 전체</option>" + Object.keys(SITES).map(function (s) { return "<option>" + s + "</option>"; }).join("");
+  $("catSel").onchange = function () { state.cat = this.value; render(); };
+  $("siteSel").onchange = function () { state.site = this.value; render(); };
+  $("valueSel").onchange = function () { state.minValue = +this.value; render(); };
+  $("sortSel").onchange = function () { state.sort = this.value; render(); };
+  $("q").oninput = function () { state.q = this.value.trim(); render(); };
+  $("pickOnly").onchange = function () { state.pickOnly = this.checked; render(); };
+  function setKind(k) {
+    state.kind = k; state.cat = "";
+    document.querySelectorAll(".kind button").forEach(function (b) { b.setAttribute("aria-selected", String(b.dataset.kind === k)); });
+    renderCatSelect(); render();
+  }
+  document.querySelectorAll(".kind button").forEach(function (b) { b.onclick = function () { setKind(b.dataset.kind); }; });
+  function setTab(t) {
+    state.tab = t;
+    document.querySelectorAll(".tab").forEach(function (x) { x.setAttribute("aria-selected", String(x.dataset.tab === t)); });
+    render();
+  }
+  document.querySelectorAll(".tab").forEach(function (t) { t.onclick = function () { setTab(t.dataset.tab); }; });
+
+  function visible() {
+    var q = state.q;
+    var list = ITEMS.filter(function (it) {
+      if (it.kind !== state.kind || !inTab(it, state.tab)) return false;
+      if (state.cat && it.cat !== state.cat) return false;
+      if (state.site && it.site !== state.site) return false;
+      if (state.minValue && !(it.value >= state.minValue)) return false;
+      if (state.pickOnly && state.kind === "배송" && !isPick(it)) return false;
+      if (q && (it.title + it.offer + it.site + it.cat).indexOf(q) < 0) return false;
+      return true;
+    });
+    var by = {
+      pick: function (a, b) { return (isPick(b) - isPick(a)) || (b.created - a.created); },
+      new: function (a, b) { return b.created - a.created; },
+      deadline: function (a, b) { return a.deadline - b.deadline; },
+      ratio: function (a, b) { return ratio(a) - ratio(b); },
+      value: function (a, b) { return (b.value || 0) - (a.value || 0); }
+    };
+    return list.sort(by[state.sort]);
+  }
+
+  // ---------- 목록 ----------
+  function fmtDate(d) { return (d.getMonth() + 1) + "/" + d.getDate(); }
+  function count(kind, tab) { return ITEMS.filter(function (i) { return i.kind === kind && inTab(i, tab); }).length; }
+  function render() {
+    var list = visible(), el = $("list");
+    $("kindN-배송").textContent = "새 공고 " + count("배송", "new") + "건";
+    $("kindN-방문").textContent = prefs.district ? prefs.district + " · " + count("방문", "new") + "건" : "사는 구를 골라 주세요";
+    $("nNew").textContent = count(state.kind, "new");
+    $("nApplied").textContent = count(state.kind, "applied");
+    $("nSeen").textContent = count(state.kind, "seen");
+    $("seenAllBtn").hidden = state.tab !== "new" || !list.length;
+
+    if (state.kind === "방문" && !prefs.district) {
+      el.innerHTML = "<div class=\"empty\"><span>방문 공고는 사는 구의 공고만 보여드려요.</span><button class=\"btn primary\" id=\"pickDistrict\">사는 구 고르기</button></div>";
+      $("pickDistrict").onclick = function () { openSettings(); $("districtSel").focus(); };
+      return;
+    }
+    if (!list.length) {
+      var msg = state.tab === "new" ? (state.kind === "방문" ? prefs.district + "의 새 방문 공고가 없어요." : "조건에 맞는 새 배송 공고가 없어요. 필터를 줄여 보세요.") + (state.minValue ? " 금액이 적혀 있지 않은 공고는 금액 필터를 쓰면 빠져요." : "")
+        : state.tab === "applied" ? "신청함으로 표시한 공고가 여기에 모입니다." : "확인한 공고가 여기에 모입니다. 필요하면 되돌릴 수 있어요.";
+      el.innerHTML = "<p class=\"empty\">" + esc(msg) + "</p>";
+      return;
+    }
+    el.innerHTML = list.map(function (it) {
+      var pick = isPick(it) && it.kind === "배송", d = dday(it);
+      var tags = "<span class=\"tag\">" + esc(it.cat) + "</span>" +
+        "<span class=\"tag value\">" + (it.value ? fmtWon(it.value) : "금액 미표시") + "</span>" +
+        (pick ? "<span class=\"tag star\">선호</span>" : "") +
+        (isYesterday(it) ? "<span class=\"tag new\">어제 등록</span>" : "");
+      var acts = state.tab === "new"
+        ? "<button class=\"btn primary\" data-act=\"apply\" data-id=\"" + it.id + "\">신청함</button><button class=\"btn\" data-act=\"seen\" data-id=\"" + it.id + "\">확인</button>"
+        : "<button class=\"btn\" data-act=\"restore\" data-id=\"" + it.id + "\">새 공고로 되돌리기</button>";
+      return "<article class=\"item" + (pick && state.tab === "new" ? " pick" : "") + "\">" +
+        "<div class=\"body\">" +
+          "<div class=\"meta\"><strong>" + esc(it.site) + "</strong>" + (it.district ? "<span>·</span><span>" + esc(it.district) + "</span>" : "") + tags + "</div>" +
+          "<h3>" + esc(it.title) + "</h3>" +
+          "<p class=\"offer\">" + esc(it.offer) + "</p>" +
+          "<div class=\"stats\">모집 " + it.recruit + "명 · 신청 " + it.applicants + "명 (" + ratio(it).toFixed(1) + ":1) · 등록 " + fmtDate(it.created) + " · " +
+            (d < 0 ? "마감됨" : "<span class=\"" + (d <= 2 ? "soon" : "") + "\">" + (d === 0 ? "오늘 마감" : "마감 D-" + d) + "</span>") + "</div>" +
+        "</div>" +
+        "<div class=\"actions\">" + acts + "<a href=\"" + it.url + "\" target=\"_blank\" rel=\"noopener\">사이트 열기</a></div>" +
+        "</article>";
+    }).join("");
+  }
+
+  var toastTimer;
+  function toast(msg, undo) {
+    var t = $("toast");
+    t.innerHTML = "<span>" + esc(msg) + "</span>" + (undo ? "<button type=\"button\" id=\"undoBtn\">되돌리기</button>" : "");
+    t.hidden = false;
+    if (undo) $("undoBtn").onclick = function () { undo(); t.hidden = true; };
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, 4000);
+  }
+  $("list").onclick = function (e) {
+    var b = e.target.closest("button[data-act]"); if (!b) return;
+    var id = b.dataset.id, act = b.dataset.act;
+    if (act === "seen") { seen[id] = true; toast("확인함으로 옮겼어요", function () { delete seen[id]; persist(); }); }
+    if (act === "apply") { applied[id] = true; toast("신청함에 담았어요", function () { delete applied[id]; persist(); }); }
+    if (act === "restore") { delete seen[id]; delete applied[id]; toast("새 공고로 되돌렸어요"); }
+    persist();
+  };
+  $("seenAllBtn").onclick = function () {
+    var ids = visible().map(function (i) { return i.id; });
+    ids.forEach(function (id) { seen[id] = true; });
+    toast(ids.length + "건을 확인함으로 옮겼어요", function () { ids.forEach(function (id) { delete seen[id]; }); persist(); });
+    persist();
+  };
+  function persist() { save("seen", seen); save("applied", applied); refresh(); }
+
+  // ---------- 아침 브리핑 / 알림 ----------
+  function summary() {
+    var y = ITEMS.filter(function (i) { return isYesterday(i) && inTab(i, "new"); });
+    var del = y.filter(function (i) { return i.kind === "배송"; });
+    var fav = del.filter(isPick);
+    var vis = y.filter(function (i) { return i.kind === "방문"; });
+    return { del: del, fav: fav, vis: vis, total: y.length };
+  }
+  function renderBrief() {
+    var s = summary(), el = $("brief");
+    if (!s.total) { el.innerHTML = "<div><strong>어제 새로 올라온 공고는 모두 확인했어요.</strong></div>"; return; }
+    var parts = ["배송 " + s.del.length + "건" + (s.fav.length ? " (선호 카테고리 " + s.fav.length + "건)" : "")];
+    if (prefs.district) parts.push(prefs.district + " 방문 " + s.vis.length + "건");
+    el.innerHTML = "<div><strong>어제 새로 올라온 공고: " + esc(parts.join(" · ")) + "</strong>" +
+      "<div class=\"sub\">" + s.fav.slice(0, 3).map(function (i) { return esc(i.title); }).join(", ") + "</div></div>" +
+      "<button class=\"btn\" id=\"briefBtn\">배송 최신순으로 보기</button>";
+    $("briefBtn").onclick = function () { state.sort = "new"; $("sortSel").value = "new"; setKind("배송"); setTab("new"); };
+  }
+  function notifSupported() { return typeof Notification !== "undefined"; }
+  function renderNotifyStatus() {
+    var s = $("notifyStatus");
+    if (!notifSupported()) { s.textContent = "이 화면에서는 브라우저 알림을 쓸 수 없어요. 대신 페이지를 열면 맨 위 안내 박스에 어제 공고가 요약됩니다."; return; }
+    var p = Notification.permission;
+    s.textContent = p === "granted" ? "알림이 켜져 있어요. 매일 " + prefs.notifyTime + " 이후 이 페이지가 열려 있으면 한 번 알려드려요." :
+      p === "denied" ? "알림이 차단되어 있어요. 브라우저 주소창 왼쪽 자물쇠 아이콘에서 알림을 허용해 주세요. 그동안은 맨 위 안내 박스로 보여드려요." :
+      "알림을 켜면 매일 " + prefs.notifyTime + " 이후 어제 새로 올라온 공고 수를 알려드려요. 이 페이지가 열려 있어야 해요.";
+  }
+  function sendNotice(force) {
+    var s = summary();
+    var body = s.total ? "배송 " + s.del.length + "건 (선호 " + s.fav.length + "건)" + (prefs.district ? ", " + prefs.district + " 방문 " + s.vis.length + "건" : "") : "어제 새로 올라온 공고는 모두 확인했어요";
+    if (notifSupported() && Notification.permission === "granted") {
+      try { new Notification("어제 올라온 체험단", { body: body }); return true; } catch (e) {}
+    }
+    if (force) toast("알림을 보낼 수 없어 여기에 표시해요. " + body);
+    return false;
+  }
+  $("notifyBtn").onclick = function () {
+    if (!notifSupported()) { renderNotifyStatus(); return; }
+    try {
+      var r = Notification.requestPermission(function () { renderNotifyStatus(); });
+      if (r && r.then) r.then(renderNotifyStatus, renderNotifyStatus);
+    } catch (e) { renderNotifyStatus(); }
+  };
+  $("testNotifyBtn").onclick = function () { sendNotice(true); };
+  $("notifyTime").onchange = function () { prefs.notifyTime = this.value || "08:00"; save("prefs", prefs); renderNotifyStatus(); };
+  function checkMorning() {
+    var now = new Date(), key = now.toDateString();
+    var hm = (prefs.notifyTime || "08:00").split(":");
+    var due = new Date(now); due.setHours(+hm[0], +hm[1], 0, 0);
+    if (now >= due && load("lastNotified", "") !== key && sendNotice(false)) save("lastNotified", key);
+  }
+
+  function renderSites() {
+    var names = Object.keys(SITES);
+    $("siteCount").textContent = names.length + "곳";
+    $("siteGrid").innerHTML = names.map(function (n) { return "<a href=\"" + SITES[n] + "\" target=\"_blank\" rel=\"noopener\">" + esc(n) + "</a>"; }).join("");
+  }
+  renderSites();
+  function refresh() { render(); renderBrief(); }
+  renderDistricts(); renderCatChips(); renderCatSelect(); $("notifyTime").value = prefs.notifyTime; renderNotifyStatus();
+  refresh(); checkMorning(); setInterval(checkMorning, 60000);
+})();
+</script>
