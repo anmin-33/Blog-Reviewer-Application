@@ -10,14 +10,18 @@ const OUT_JSON = path.join(ROOT, "data", "listings.json");
 const OUT_JS = path.join(ROOT, "data", "listings.js");
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 const DELAY_MS = 1500;     // 사이트 부담을 줄이기 위해 요청 사이에 쉼
-const MAX_PAGES = 30;
+const MAX_PAGES = 100;
 
 // 같은 구조(‘여왕’ 계열)를 쓰는 사이트들
+// card: 카드 하나가 시작되는 지점을 찾는 정규식 (사이트마다 마크업이 다름)
+const DQ_CARD = /(?=<div[^>]*class="qz-dq-card[\s"])/;
 const SITES = [
-  { name: "택배의여왕", base: "https://tqueens.net" },
-  { name: "뷰티의여왕", base: "https://bqueens.net" },
-  { name: "디너의여왕", base: "https://dinnerqueen.net" }
+  { name: "택배의여왕", base: "https://tqueens.net", card: DQ_CARD },
+  { name: "뷰티의여왕", base: "https://bqueens.net", card: /(?=<div[^>]*class="item[\s"])/, extraBreaks: true },
+  { name: "디너의여왕", base: "https://dinnerqueen.net", card: DQ_CARD }
 ];
+// 블로그가 아닌 채널(릴스, 인스타 등) 공고는 뺀다
+const NON_BLOG = /릴스|인스타|유튜브|쇼츠|틱톡|숏폼|클립/;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function today() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
@@ -27,16 +31,14 @@ function decode(s) {
   return s.replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
     .replace(/&quot;/g, "\"").replace(/&#39;/g, "'").replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n));
 }
-// 카드 HTML을 <p> 단위 글 줄로 바꾼다
-function paragraphs(html) {
-  const out = [];
-  const re = /<p\b[^>]*>([\s\S]*?)<\/p>/gi; let m;
-  while ((m = re.exec(html))) {
-    const t = decode(m[1].replace(/<!--[\s\S]*?-->/g, "").replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").replace(/\[\s+/g, "[").replace(/\s+\]/g, "]").replace(/\]\s+\[/g, "][").trim();
-    if (t) out.push(t);
-  }
-  return out;
+// 카드 HTML을 글 줄 목록으로 바꾼다 (p, div, li, br 경계에서 줄을 나눔)
+function textLines(html, extraBreaks) {
+  if (extraBreaks) html = html.replace(/<\/(strong|span|em|b)>(?=\s*<(strong|span|em|b|p|div)\b)/gi, "\n");
+  const t = html.replace(/<!--[\s\S]*?-->/g, "").replace(/<(script|style)[\s\S]*?<\/\1>/gi, "")
+    .replace(/<br\s*\/?>|<\/(p|div|li|h\d|dd|dt)>/gi, "\n").replace(/<[^>]+>/g, " ");
+  return decode(t).split("\n").map((l) => l.replace(/\s+/g, " ").replace(/\[\s+/g, "[").replace(/\s+\]/g, "]").replace(/\]\s+\[/g, "][").trim()).filter(Boolean);
 }
+const paragraphs = textLines;
 
 const METRO = ["서울", "부산", "대구", "인천", "광주", "대전", "울산"];
 function normDistrict(sido, gu) {
@@ -66,24 +68,32 @@ function parseValue(text) {
 }
 
 function parseCard(site, chunk, runDate) {
+  // 일부 카드 앞에 ‘릴스’ 등 채널 배지가 붙는다. 배지는 badges에 따로 모은다.
   const idm = chunk.match(/href="(?:https?:\/\/[^"\/]+)?\/taste\/(\d+)/);
   if (!idm) return null;
-  const ps = paragraphs(chunk);
+  const ps = textLines(chunk, site.extraBreaks);
   if (!ps.length) return null;
-  let deadlineIn = null, applicants = null, recruit = null, point = null, typeText = "";
-  const rest = [];
+  let deadlineIn = null, applicants = null, recruit = null, point = null;
+  const badges = [], rest = [];
   for (const p of ps) {
     let m;
     if ((m = p.match(/^D\s?-\s?(\d+)$/i)) || (m = p.match(/^(\d+)\s*일\s*남음$/))) { deadlineIn = +m[1]; continue; }
     if (/^D-?day$|^오늘\s*마감$/i.test(p)) { deadlineIn = 0; continue; }
     if ((m = p.match(/신청\s*([\d,]+)\s*\/\s*([\d,]+)/))) { applicants = +m[1].replace(/,/g, ""); recruit = +m[2].replace(/,/g, ""); continue; }
-    if ((m = p.match(/포인트\s*적립\s*([\d,]+)/))) { point = +m[1].replace(/,/g, ""); continue; }
-    if (/배송형|방문형|기자단|구매평|프리미엄|뷰티형/.test(p) && p.length < 40 && !/\]/.test(p)) { typeText = p; continue; }
+    if ((m = p.match(/포인트\s*적립\s*\+?\s*([\d,]+)/)) || (m = p.match(/^\+?\s*([\d,]+)\s*P\s*(적립)?$/i)) || (m = p.match(/\+\s*([\d,]+)\s*P\s*적립/i))) { point = +m[1].replace(/,/g, ""); continue; }
+    if (p.length <= 14 && p.indexOf("[") < 0) { badges.push(p); continue; } // 릴스, 맛집, 배송형 같은 짧은 배지
     rest.push(p);
   }
-  const title = rest[0] || "";
-  const offer = rest[1] || "";
+  // 제목: ‘[’로 시작하는 줄을 우선, 없으면 첫 줄
+  let ti = rest.findIndex((l) => l[0] === "[");
+  if (ti < 0) ti = 0;
+  const title = rest[ti] || "";
+  const offer = rest[ti + 1] || "";
+  const typeText = badges.join(" ");
   if (!title) return null;
+  // 제목에 [릴스] 같은 태그가 붙은 블로그 외 채널 공고는 제외
+  const tags = (title.match(/\[[^\]]+\]/g) || []).join(" ");
+  if (NON_BLOG.test(tags)) return null;
   // 블로그가 아닌 구매평 전용, 기자단은 제외
   if (/구매평\s*Only|기자단/i.test(typeText + " " + title)) return null;
 
@@ -101,7 +111,8 @@ function parseCard(site, chunk, runDate) {
     value: parseValue(offer),
     recruit, applicants,
     deadline: deadlineIn == null ? null : addDays(runDate, deadlineIn),
-    url: site.base + "/taste/" + idm[1]
+    url: site.base + "/taste/" + idm[1],
+    badges: typeText
   };
 }
 
@@ -115,7 +126,7 @@ async function collectSite(site, runDate) {
   const items = new Map();
   for (let page = 1; page <= MAX_PAGES; page++) {
     const html = await fetchText(site.base + "/taste?page=" + page);
-    const chunks = html.split(/(?=<div[^>]*class="qz-dq-card[\s"])/).slice(1);
+    const chunks = html.split(site.card).slice(1);
     let added = 0;
     for (const c of chunks) {
       const it = parseCard(site, c.slice(0, 6000), runDate);
@@ -141,8 +152,9 @@ async function main() {
     try {
       const items = await collectSite(site, runDate);
       all.push(...items);
-      report.push({ site: site.name, ok: true, count: items.length });
-      console.log("✓ " + site.name + ": " + items.length + "건");
+      const ok = items.length > 0;
+      report.push({ site: site.name, ok, count: items.length });
+      console.log((ok ? "✓ " : "⚠ ") + site.name + ": " + items.length + "건" + (ok ? "" : " (공고를 하나도 못 읽음. 사이트 구조가 바뀌었을 수 있어요)"));
     } catch (e) {
       // 실패한 사이트는 이전 결과를 그대로 유지
       const kept = [...prevById.values()].filter((i) => i.site === site.name);
