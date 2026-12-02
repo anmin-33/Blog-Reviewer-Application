@@ -429,8 +429,8 @@ footer ul { margin: 6px 0 0; padding-left: 18px; }
   function count(kind, tab) { return ITEMS.filter(function (i) { return i.kind === kind && inTab(i, tab); }).length; }
   function render() {
     var list = visible(), el = $("list");
-    $("kindN-배송").textContent = "새 공고 " + count("배송", "new") + "건";
-    $("kindN-방문").textContent = prefs.district ? prefs.district + " · " + count("방문", "new") + "건" : "사는 구를 골라 주세요";
+    $("kindN-배송").textContent = "확인 전 " + count("배송", "new") + "건";
+    $("kindN-방문").textContent = prefs.district ? prefs.district + " · 확인 전 " + count("방문", "new") + "건" : "사는 구를 골라 주세요";
     $("nNew").textContent = count(state.kind, "new");
     $("nApplied").textContent = count(state.kind, "applied");
     $("nSeen").textContent = count(state.kind, "seen");

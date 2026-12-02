@@ -17,8 +17,8 @@ const MAX_PAGES = 100; // 사이트별 maxPages가 있으면 그 값을 씀
 const DQ_CARD = /(?=<div[^>]*class="qz-dq-card[\s"])/;
 const SITES = [
   { name: "택배의여왕", base: "https://tqueens.net", card: DQ_CARD },
-  { name: "뷰티의여왕", base: "https://bqueens.net", card: /(?=<div[^>]*class="item[\s"])/, extraBreaks: true },
-  { name: "디너의여왕", base: "https://dinnerqueen.net", card: DQ_CARD, maxPages: 250 }
+  { name: "뷰티의여왕", base: "https://bqueens.net", card: /(?=<div[^>]*class="item[\s"])/, extraBreaks: true, visitDefault: "뷰티" },
+  { name: "디너의여왕", base: "https://dinnerqueen.net", card: DQ_CARD, maxPages: 400 }
 ];
 // 블로그가 아닌 채널(릴스, 인스타 등) 공고는 뺀다
 const NON_BLOG = /릴스|인스타|유튜브|쇼츠|틱톡|숏폼|클립/;
@@ -50,13 +50,13 @@ function normDistrict(sido, gu) {
 const DELIVERY_RULES = [
   ["육아용품", /아기|유아|베이비|기저귀|이유식|키즈|아동|신생아|젖병|물티슈/],
   ["반려동물", /강아지|고양이|반려|펫|애견|애묘/],
-  ["뷰티", /크림|세럼|앰플|토너|화장|샴푸|트리트먼트|마스크팩|선크림|립|쿠션|클렌징|뷰티|향수|바디로션/],
+  ["뷰티", /크림|세럼|앰플|토너|화장|샴푸|트리트먼트|마스크팩|선크림|립밤|립스틱|립글로스|립틴트|쿠션|클렌징|뷰티|향수|바디로션/],
   ["디지털", /충전|이어폰|블루투스|스마트|케이블|무선|USB|마우스|키보드|가습기|청소기|전자/],
   ["패션", /셔츠|티셔츠|바지|양말|신발|가방|모자|의류|원피스|니트|잠옷|속옷/],
   ["생활용품", /세제|청소|주방|욕실|수건|칫솔|치약|휴지|밀폐|용기|생활|방향제|섬유/],
   ["식품", /커피|드립|차|식품|간식|과일|고기|한우|밀키트|건강|스틱|즙|쌀|김치|소스|음료|떡|빵|젤리|견과|영양|비타민|단백질|약과|국|탕|면/]
 ];
-const VISIT_RULES = [["카페", /카페|커피|베이커리|디저트|브런치/], ["뷰티", /네일|헤어|피부|왁싱|속눈썹|마사지|스파|에스테틱/], ["숙박", /호텔|펜션|리조트|글램핑|숙소/], ["생활", /사진|스튜디오|클래스|공방|헬스|필라테스|요가/]];
+const VISIT_RULES = [["카페", /카페|커피|베이커리|디저트|브런치/], ["뷰티", /네일|헤어|피부|왁싱|속눈썹|마사지|스파|에스테틱|세신|목욕|두피|미용|살롱|눈썹|태닝/], ["숙박", /호텔|펜션|리조트|글램핑|숙소|스테이/], ["여가", /사진|스튜디오|클래스|공방|반지|만들기|원데이|체험|헬스|필라테스|요가|PT|볼링|방탈출|키즈카페/]];
 function classify(rules, text, fallback) { for (const [c, re] of rules) if (re.test(text)) return c; return fallback; }
 
 function parseValue(text) {
@@ -106,7 +106,12 @@ function parseCard(site, chunk, runDate) {
   const kind = reg || /방문/.test(typeText) ? "방문" : "배송";
   const district = reg ? normDistrict(reg[1], reg[2]) : "";
   const text = title + " " + offer + " " + typeText;
-  const cat = kind === "배송" ? classify(DELIVERY_RULES, text, "기타") : classify(VISIT_RULES, text, "맛집");
+  // 방문 공고: 사이트 배지(★ 맛집, ★ 여가, ★ 뷰티)가 있으면 그걸 먼저 따른다
+  let cat;
+  if (kind === "배송") cat = classify(DELIVERY_RULES, text, "기타");
+  else if (/★\s*뷰티/.test(typeText)) cat = "뷰티";
+  else if (/★\s*여가/.test(typeText)) cat = classify(VISIT_RULES, title, "여가");
+  else cat = classify(VISIT_RULES, title + " " + offer, site.visitDefault || "맛집");
   const offerFull = offer + (point ? " · 포인트 " + point.toLocaleString("ko-KR") + "P" : "");
   return {
     id: site.name + "-" + idm[1],
