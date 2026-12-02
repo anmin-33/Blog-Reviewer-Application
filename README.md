@@ -4,11 +4,26 @@
 
 - 기술: HTML, CSS, JS (`index.html` 한 파일). 로그인·DB 없음.
 - 저장: 설정과 확인/신청 기록은 브라우저 localStorage에만 저장됩니다.
-- 현재 공고는 **샘플 데이터**입니다. 실제 공고 수집기는 작업 중입니다.
+- 수집기를 돌리기 전에는 **샘플 데이터**를 보여줍니다. 수집기를 돌리면 `data/listings.js`가 생기고 앱이 실제 공고를 보여줍니다.
+- 수집 중인 사이트: 택배의여왕, 뷰티의여왕, 디너의여왕 (같은 구조라 한 번에). 나머지는 순서대로 추가 예정.
 
 ## 실행
 
 `index.html`을 브라우저로 열면 됩니다.
+
+## 공고 수집 (Windows PC)
+
+필요한 것: [Node.js](https://nodejs.org/) 18 이상 (LTS 설치).
+
+1. 이 폴더에서 `run-collector.bat`을 더블클릭하면 공고를 모아 `data/listings.js`에 저장해요. 기록은 `data/collect-log.txt`에 남아요.
+2. `index.html`을 Chrome으로 열면 실제 공고가 보여요.
+3. 매일 아침 자동으로 돌리려면 명령 프롬프트에서 아래를 한 번 실행하세요 (경로는 이 폴더 위치로 바꾸기).
+
+```
+schtasks /create /tn "체험단 공고 수집" /tr "C:\경로\run-collector.bat" /sc daily /st 07:30
+```
+
+수집기는 요청 사이에 1.5초씩 쉬며, 각 사이트의 robots.txt가 막지 않은 공고 목록 페이지만 읽어요.
 
 ## 문서
 

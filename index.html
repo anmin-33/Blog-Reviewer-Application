@@ -206,6 +206,8 @@ footer ul { margin: 6px 0 0; padding-left: 18px; }
 </div>
 <div class="toast" id="toast" hidden></div>
 
+<!-- PC에서 수집기를 돌리면 생기는 실제 공고 파일. 없으면 샘플 데이터로 보여줍니다. -->
+<script src="data/listings.js"></script>
 <script>
 (function () {
   // ---------- 사이트와 지역 ----------
@@ -300,7 +302,16 @@ footer ul { margin: 6px 0 0; padding-left: 18px; }
   var DAY = 86400000;
   function startOfDay(d) { var x = new Date(d); x.setHours(0,0,0,0); return x; }
   var today = startOfDay(new Date());
-  var ITEMS = RAW.map(function (r, i) {
+  var REAL = window.LISTINGS && window.LISTINGS.items && window.LISTINGS.items.length ? window.LISTINGS : null;
+  function ymd(s) { return s ? new Date(s + "T00:00:00") : null; }
+  var ITEMS = REAL ? REAL.items.map(function (x) {
+    return {
+      id: x.id, site: x.site, kind: x.kind, district: x.district || "", cat: x.cat || "기타",
+      title: x.title, offer: x.offer || "", recruit: x.recruit, applicants: x.applicants,
+      created: ymd(x.firstSeen) || today, deadline: ymd(x.deadline), isNew: !!x.isNew,
+      url: x.url, value: x.value != null ? x.value : parseValue(x.offer || "")
+    };
+  }) : RAW.map(function (r, i) {
     return {
       id: "s" + i, site: r[0], kind: r[1], district: r[2], cat: r[3],
       title: r[4], offer: r[5], recruit: r[6], applicants: r[7],
@@ -324,9 +335,9 @@ footer ul { margin: 6px 0 0; padding-left: 18px; }
   // ---------- 판단 ----------
   function inMyArea(it) { return it.kind === "방문" && !!prefs.district && it.district === prefs.district; }
   function isPick(it) { return it.kind === "배송" ? prefs.cats.indexOf(it.cat) >= 0 : inMyArea(it); }
-  function isYesterday(it) { return it.created.getTime() === today.getTime() - DAY; }
-  function dday(it) { return Math.round((it.deadline - today) / DAY); }
-  function ratio(it) { return it.applicants / it.recruit; }
+  function isYesterday(it) { return REAL ? it.isNew : it.created.getTime() === today.getTime() - DAY; }
+  function dday(it) { return it.deadline ? Math.round((it.deadline - today) / DAY) : 999; }
+  function ratio(it) { return it.recruit ? it.applicants / it.recruit : 999; }
   // 방문은 사는 구의 공고만 대상으로 삼는다.
   function relevant(it) { return it.kind === "배송" || inMyArea(it); }
   function inTab(it, tab) {
@@ -406,7 +417,7 @@ footer ul { margin: 6px 0 0; padding-left: 18px; }
     var by = {
       pick: function (a, b) { return (isPick(b) - isPick(a)) || (b.created - a.created); },
       new: function (a, b) { return b.created - a.created; },
-      deadline: function (a, b) { return a.deadline - b.deadline; },
+      deadline: function (a, b) { return dday(a) - dday(b); },
       ratio: function (a, b) { return ratio(a) - ratio(b); },
       value: function (a, b) { return (b.value || 0) - (a.value || 0); }
     };
@@ -441,7 +452,7 @@ footer ul { margin: 6px 0 0; padding-left: 18px; }
       var tags = "<span class=\"tag\">" + esc(it.cat) + "</span>" +
         "<span class=\"tag value\">" + (it.value ? fmtWon(it.value) : "금액 미표시") + "</span>" +
         (pick ? "<span class=\"tag star\">선호</span>" : "") +
-        (isYesterday(it) ? "<span class=\"tag new\">어제 등록</span>" : "");
+        (isYesterday(it) ? "<span class=\"tag new\">" + (REAL ? "새 공고" : "어제 등록") + "</span>" : "");
       var acts = state.tab === "new"
         ? "<button class=\"btn primary\" data-act=\"apply\" data-id=\"" + it.id + "\">신청함</button><button class=\"btn\" data-act=\"seen\" data-id=\"" + it.id + "\">확인</button>"
         : "<button class=\"btn\" data-act=\"restore\" data-id=\"" + it.id + "\">새 공고로 되돌리기</button>";
@@ -450,8 +461,8 @@ footer ul { margin: 6px 0 0; padding-left: 18px; }
           "<div class=\"meta\"><strong>" + esc(it.site) + "</strong>" + (it.district ? "<span>·</span><span>" + esc(it.district) + "</span>" : "") + tags + "</div>" +
           "<h3>" + esc(it.title) + "</h3>" +
           "<p class=\"offer\">" + esc(it.offer) + "</p>" +
-          "<div class=\"stats\">모집 " + it.recruit + "명 · 신청 " + it.applicants + "명 (" + ratio(it).toFixed(1) + ":1) · 등록 " + fmtDate(it.created) + " · " +
-            (d < 0 ? "마감됨" : "<span class=\"" + (d <= 2 ? "soon" : "") + "\">" + (d === 0 ? "오늘 마감" : "마감 D-" + d) + "</span>") + "</div>" +
+          "<div class=\"stats\">" + (it.recruit ? "모집 " + it.recruit + "명 · 신청 " + it.applicants + "명 (" + ratio(it).toFixed(1) + ":1) · " : "") + (REAL ? "처음 본 날 " : "등록 ") + fmtDate(it.created) + " · " +
+            (d === 999 ? "마감일 정보 없음" : d < 0 ? "마감됨" : "<span class=\"" + (d <= 2 ? "soon" : "") + "\">" + (d === 0 ? "오늘 마감" : "마감 D-" + d) + "</span>") + "</div>" +
         "</div>" +
         "<div class=\"actions\">" + acts + "<a href=\"" + it.url + "\" target=\"_blank\" rel=\"noopener\">사이트 열기</a></div>" +
         "</article>";
@@ -492,10 +503,10 @@ footer ul { margin: 6px 0 0; padding-left: 18px; }
   }
   function renderBrief() {
     var s = summary(), el = $("brief");
-    if (!s.total) { el.innerHTML = "<div><strong>어제 새로 올라온 공고는 모두 확인했어요.</strong></div>"; return; }
+    if (!s.total) { el.innerHTML = "<div><strong>" + (REAL && REAL.firstRun ? "첫 수집이라 새 공고 표시는 다음 수집부터 나와요." : "새로 올라온 공고는 모두 확인했어요.") + "</strong></div>"; return; }
     var parts = ["배송 " + s.del.length + "건" + (s.fav.length ? " (선호 카테고리 " + s.fav.length + "건)" : "")];
     if (prefs.district) parts.push(prefs.district + " 방문 " + s.vis.length + "건");
-    el.innerHTML = "<div><strong>어제 새로 올라온 공고: " + esc(parts.join(" · ")) + "</strong>" +
+    el.innerHTML = "<div><strong>" + (REAL ? "지난 수집 이후 새 공고: " : "어제 새로 올라온 공고: ") + esc(parts.join(" · ")) + "</strong>" +
       "<div class=\"sub\">" + s.fav.slice(0, 3).map(function (i) { return esc(i.title); }).join(", ") + "</div></div>" +
       "<button class=\"btn\" id=\"briefBtn\">배송 최신순으로 보기</button>";
     $("briefBtn").onclick = function () { state.sort = "new"; $("sortSel").value = "new"; setKind("배송"); setTab("new"); };
@@ -541,6 +552,16 @@ footer ul { margin: 6px 0 0; padding-left: 18px; }
   }
   renderSites();
   function refresh() { render(); renderBrief(); }
+  if (REAL) {
+    var at = new Date(REAL.collectedAt);
+    var badge = document.querySelector(".sample");
+    badge.textContent = "실제 공고 · " + (at.getMonth() + 1) + "/" + at.getDate() + " " + String(at.getHours()).padStart(2, "0") + ":" + String(at.getMinutes()).padStart(2, "0") + " 수집";
+    var sitesDone = uniq(ITEMS.map(function (i) { return i.site; }));
+    document.querySelector("header p").textContent = sitesDone.join(" · ") + "의 실제 공고입니다. 나머지 사이트는 아래 ‘사이트 바로가기’로 확인하세요.";
+    $("siteSel").innerHTML = "<option value=\"\">사이트 전체</option>" + sitesDone.map(function (s) { return "<option>" + s + "</option>"; }).join("");
+    if (DELIVERY_CATS.indexOf("기타") < 0) DELIVERY_CATS.push("기타");
+    document.querySelector("footer ul").innerHTML = "<li>PC의 수집기가 모은 공고입니다. 카테고리는 제목을 보고 자동으로 나눈 것이라 틀릴 수 있어요.</li><li>‘새 공고’는 지난 수집 때 없던 공고입니다.</li><li>기자단과 구매평 전용 공고는 뺐습니다.</li>";
+  }
   renderDistricts(); renderCatChips(); renderCatSelect(); $("notifyTime").value = prefs.notifyTime; renderNotifyStatus();
   refresh(); checkMorning(); setInterval(checkMorning, 60000);
 })();
