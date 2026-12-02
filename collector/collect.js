@@ -10,7 +10,7 @@ const OUT_JSON = path.join(ROOT, "data", "listings.json");
 const OUT_JS = path.join(ROOT, "data", "listings.js");
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 const DELAY_MS = 1500;     // 사이트 부담을 줄이기 위해 요청 사이에 쉼
-const MAX_PAGES = 100;
+const MAX_PAGES = 100; // 사이트별 maxPages가 있으면 그 값을 씀
 
 // 같은 구조(‘여왕’ 계열)를 쓰는 사이트들
 // card: 카드 하나가 시작되는 지점을 찾는 정규식 (사이트마다 마크업이 다름)
@@ -18,7 +18,7 @@ const DQ_CARD = /(?=<div[^>]*class="qz-dq-card[\s"])/;
 const SITES = [
   { name: "택배의여왕", base: "https://tqueens.net", card: DQ_CARD },
   { name: "뷰티의여왕", base: "https://bqueens.net", card: /(?=<div[^>]*class="item[\s"])/, extraBreaks: true },
-  { name: "디너의여왕", base: "https://dinnerqueen.net", card: DQ_CARD }
+  { name: "디너의여왕", base: "https://dinnerqueen.net", card: DQ_CARD, maxPages: 250 }
 ];
 // 블로그가 아닌 채널(릴스, 인스타 등) 공고는 뺀다
 const NON_BLOG = /릴스|인스타|유튜브|쇼츠|틱톡|숏폼|클립/;
@@ -78,7 +78,11 @@ function parseCard(site, chunk, runDate) {
   for (const p of ps) {
     let m;
     if ((m = p.match(/^D\s?-\s?(\d+)$/i)) || (m = p.match(/^(\d+)\s*일\s*남음$/))) { deadlineIn = +m[1]; continue; }
-    if (/^D-?day$|^오늘\s*마감$/i.test(p)) { deadlineIn = 0; continue; }
+    if (/^D\s*['’-]?\s*day$|^오늘\s*마감$/i.test(p)) { deadlineIn = 0; continue; }
+    if ((m = p.match(/신청\s*기간이\s*(\d+)\s*일\s*남았/))) { deadlineIn = +m[1]; continue; }
+    if (/신청\s*기간이\s*오늘까지/.test(p)) { deadlineIn = 0; continue; }
+    if (/^무료체험하러\s*가기/.test(p)) continue;
+    if (/^D\s*['’]?\s*day\s+/i.test(p)) { deadlineIn = 0; badges.push(p.replace(/^D\s*['’]?\s*day\s+/i, "")); continue; }
     if ((m = p.match(/신청\s*([\d,]+)\s*\/\s*([\d,]+)/))) { applicants = +m[1].replace(/,/g, ""); recruit = +m[2].replace(/,/g, ""); continue; }
     if ((m = p.match(/포인트\s*적립\s*\+?\s*([\d,]+)/)) || (m = p.match(/^\+?\s*([\d,]+)\s*P\s*(적립)?$/i)) || (m = p.match(/\+\s*([\d,]+)\s*P\s*적립/i))) { point = +m[1].replace(/,/g, ""); continue; }
     rest.push(p);
@@ -125,17 +129,25 @@ async function fetchText(url) {
 
 async function collectSite(site, runDate) {
   const items = new Map();
-  for (let page = 1; page <= MAX_PAGES; page++) {
+  const seenRaw = new Set();
+  let pagesRead = 0, rawCount = 0;
+  for (let page = 1; page <= (site.maxPages || MAX_PAGES); page++) {
     const html = await fetchText(site.base + "/taste?page=" + page);
     const chunks = html.split(site.card).slice(1);
-    let added = 0;
+    let newRaw = 0;
     for (const c of chunks) {
+      const idm = c.match(/href="(?:https?:\/\/[^"\/]+)?\/taste\/(\d+)/);
+      if (!idm || seenRaw.has(idm[1])) continue;
+      seenRaw.add(idm[1]); newRaw++;
       const it = parseCard(site, c.slice(0, 6000), runDate);
-      if (it && !items.has(it.id)) { items.set(it.id, it); added++; }
+      if (it && !items.has(it.id)) items.set(it.id, it);
     }
-    if (added === 0) break;
+    pagesRead = page; rawCount = seenRaw.size;
+    // 처음 보는 카드가 하나도 없으면 마지막 페이지를 지난 것
+    if (newRaw === 0) break;
     await sleep(DELAY_MS);
   }
+  console.log("  " + site.name + ": " + pagesRead + "쪽, 카드 " + rawCount + "개 중 블로그 공고 " + items.size + "건");
   return [...items.values()];
 }
 
