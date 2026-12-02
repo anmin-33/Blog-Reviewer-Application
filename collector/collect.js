@@ -81,14 +81,15 @@ function parseCard(site, chunk, runDate) {
     if (/^D-?day$|^오늘\s*마감$/i.test(p)) { deadlineIn = 0; continue; }
     if ((m = p.match(/신청\s*([\d,]+)\s*\/\s*([\d,]+)/))) { applicants = +m[1].replace(/,/g, ""); recruit = +m[2].replace(/,/g, ""); continue; }
     if ((m = p.match(/포인트\s*적립\s*\+?\s*([\d,]+)/)) || (m = p.match(/^\+?\s*([\d,]+)\s*P\s*(적립)?$/i)) || (m = p.match(/\+\s*([\d,]+)\s*P\s*적립/i))) { point = +m[1].replace(/,/g, ""); continue; }
-    if (p.length <= 14 && p.indexOf("[") < 0) { badges.push(p); continue; } // 릴스, 맛집, 배송형 같은 짧은 배지
     rest.push(p);
   }
-  // 제목: ‘[’로 시작하는 줄을 우선, 없으면 첫 줄
+  // 제목: ‘[’로 시작하는 줄을 우선, 없으면 15자 이상인 첫 줄. 제목 앞의 짧은 줄(릴스, 맛집, 배송형 등)은 배지.
   let ti = rest.findIndex((l) => l[0] === "[");
+  if (ti < 0) ti = rest.findIndex((l) => l.length > 14);
   if (ti < 0) ti = 0;
   const title = rest[ti] || "";
   const offer = rest[ti + 1] || "";
+  badges.push(...rest.slice(0, ti));
   const typeText = badges.join(" ");
   if (!title) return null;
   // 제목에 [릴스] 같은 태그가 붙은 블로그 외 채널 공고는 제외
