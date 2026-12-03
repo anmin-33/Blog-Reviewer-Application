@@ -17,11 +17,7 @@
 
 1. 이 폴더에서 `run-collector.bat`을 더블클릭하면 공고를 모아 `data/listings.js`에 저장해요. 기록은 `data/collect-log.txt`에 남아요.
 2. `index.html`을 Chrome으로 열면 실제 공고가 보여요.
-3. 매일 아침 자동으로 돌리려면 명령 프롬프트에서 아래를 한 번 실행하세요 (경로는 이 폴더 위치로 바꾸기).
-
-```
-schtasks /create /tn "체험단 공고 수집" /tr "C:\경로\run-collector.bat" /sc daily /st 07:30
-```
+3. 매일 아침 7시 30분에 자동으로 돌리려면 `register-daily.bat`을 한 번 더블클릭하세요. PC가 그 시각에 꺼져 있었다면 켜진 뒤 바로 실행돼요. 지우려면 작업 스케줄러에서 ‘체험단 공고 수집’을 삭제하면 돼요.
 
 수집기는 요청 사이에 1.5초씩 쉬며, 각 사이트의 robots.txt가 막지 않은 공고 목록 페이지만 읽어요.
 
